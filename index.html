@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thư viện Tài liệu</title>
+    <style>
+        /* Cài đặt chung */
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f0f4f8; 
+            margin: 0; 
+            padding: 0; 
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* Khung bao bọc chính */
+        .wrapper { 
+            width: 100%; 
+            max-width: 800px;
+            margin: 20px; 
+            background: white; 
+            border-radius: 12px; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05); 
+            display: flex; 
+            flex-direction: column; 
+            transition: max-width 0.5s ease;
+            overflow: hidden;
+            height: calc(100vh - 40px);
+        }
+
+        .wrapper.reading-mode { max-width: 1400px; }
+
+        /* Tiêu đề */
+        .header {
+            padding: 20px;
+            text-align: center;
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            flex-shrink: 0;
+        }
+        .header h1 { margin: 0; color: #1e3a8a; font-size: 24px; }
+
+        /* Khu vực chứa nội dung */
+        .content-area {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            background-color: #f8fafc;
+        }
+
+        /* Cột danh sách (Sidebar) */
+        .sidebar {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            transition: all 0.4s ease;
+        }
+        
+        .sidebar.reading-mode {
+            flex: 0 0 320px;
+            background-color: #ffffff;
+            border-right: 1px solid #e2e8f0;
+        }
+
+        /* Giao diện từng file */
+        .file-item { 
+            padding: 14px 18px; 
+            background: #ffffff; 
+            border: 1px solid #e2e8f0; 
+            border-radius: 10px; 
+            cursor: pointer; 
+            transition: all 0.2s;
+            display: flex; 
+            align-items: center; 
+            font-weight: 500; 
+            color: #334155;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .file-item:hover { 
+            background: #eff6ff; 
+            border-color: #93c5fd; 
+            color: #1d4ed8; 
+            transform: translateY(-2px); 
+        }
+        .file-item.active-file {
+            background: #2563eb;
+            border-color: #2563eb;
+            color: white;
+        }
+        .file-item.active-file .file-icon { color: #ffffff; }
+        .file-icon { margin-right: 15px; font-size: 22px; color: #ef4444; }
+        .file-name { flex: 1; line-height: 1.4; }
+
+        /* Khu vực hiển thị PDF (Bên phải) */
+        .viewer-area {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            background: #e5e7eb;
+            position: relative;
+        }
+        .viewer-area.active { display: flex; }
+
+        .viewer-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            z-index: 10;
+        }
+        .viewer-title { font-weight: bold; color: #1e293b; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        
+        .btn-action {
+            background: #f1f5f9; color: #475569; border: none; 
+            padding: 8px 16px; border-radius: 6px; cursor: pointer; 
+            font-weight: bold; transition: background 0.2s;
+        }
+        .btn-action:hover { background: #e2e8f0; color: #0f172a; }
+
+        #loading { text-align: center; color: #64748b; padding: 40px; font-style: italic; }
+
+        /* =========================================
+           PHẦN MỚI: MẶT NẠ CHE NÚT POP-OUT
+           ========================================= */
+        .iframe-wrapper {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        iframe { width: 100%; height: 100%; border: none; }
+
+        .popout-mask {
+            position: absolute;
+            top: 12px;   /* Căn chỉnh theo chiều dọc */
+            right: 18px; /* Căn chỉnh theo chiều ngang (Cách thanh cuộn một chút) */
+            width: 42px;
+            height: 42px;
+            background-color: #161616; /* Màu xám đen hòa vào nền Drive */
+            border-radius: 4px;
+            z-index: 50;
+            cursor: not-allowed;
+            /* Thêm bóng mờ để phần viền mặt nạ tệp vào nền mượt hơn */
+            box-shadow: 0 0 8px 4px #161616; 
+        }
+
+        /* Tối ưu mặt nạ trên điện thoại (vì giao diện Drive thu nhỏ lại) */
+        @media (max-width: 768px) {
+            .wrapper { margin: 0; height: 100vh; border-radius: 0; max-width: 100%; }
+            .sidebar.reading-mode { display: none; }
+            .btn-close { display: none; } 
+            .btn-back-mobile { display: block !important; }
+            
+            .popout-mask {
+                top: 8px;
+                right: 8px;
+                width: 35px;
+                height: 35px;
+            }
+        }
+        .btn-back-mobile { display: none; background: #2563eb; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="wrapper" id="appWrapper">
+        <div class="header" id="appHeader">
+            <h1>📚 Tài liệu học tập</h1>
+        </div>
+
+        <div class="content-area">
+            <div class="sidebar" id="sidebar">
+                <div id="loading">Đang kết nối để tải danh sách tài liệu...</div>
+                <div id="fileList"></div>
+            </div>
+
+            <div class="viewer-area" id="viewerArea">
+                <div class="viewer-toolbar">
+                    <button class="btn-back-mobile" onclick="closeViewer()">⬅ Quay lại danh sách</button>
+                    <span class="viewer-title" id="currentDocTitle">Đang tải...</span>
+                    <button class="btn-action btn-close" onclick="closeViewer()" title="Đóng tài liệu">Đóng ✕</button>
+                </div>
+                
+                <div class="iframe-wrapper">
+                    <iframe id="pdfViewer" src=""></iframe>
+                    
+                    <div class="popout-mask" title="Tính năng chuyển hướng đã bị khóa để bảo mật tài liệu"></div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Link API Apps Script của bạn
+        const API_URL = "https://script.google.com/macros/s/AKfycbw5STi8uuroAIKGc6AuYIgzIDwkfyUFUt-dVfECcCAfFpBLyX5ETIvAmkGu7gleCaM-/exec";
+
+        // Tải dữ liệu khi mở trang
+        fetch(API_URL)
+            .then(response => response.json())
+            .then(data => {
+                document.getElementById('loading').style.display = 'none';
+                const fileList = document.getElementById('fileList');
+                
+                data.forEach(file => {
+                    const cleanName = file.name.replace('.pdf', '');
+                    
+                    const div = document.createElement('div');
+                    div.className = 'file-item';
+                    div.innerHTML = `
+                        <span class="file-icon">📄</span> 
+                        <span class="file-name">${cleanName}</span>
+                    `;
+                    
+                    div.onclick = function() {
+                        openFile(file.id, cleanName, this);
+                    };
+                    
+                    fileList.appendChild(div);
+                });
+            })
+            .catch(error => {
+                document.getElementById('loading').innerHTML = '<span style="color:red;">Lỗi kết nối. Không thể tải danh sách tài liệu.</span>';
+            });
+
+        function openFile(fileId, fileName, element) {
+            document.getElementById('appWrapper').classList.add('reading-mode');
+            document.getElementById('sidebar').classList.add('reading-mode');
+            document.getElementById('viewerArea').classList.add('active');
+            
+            if(window.innerWidth <= 768) {
+                document.getElementById('appHeader').style.display = 'none';
+            }
+
+            document.getElementById('currentDocTitle').innerText = fileName;
+            
+            // Render link preview của Drive
+            document.getElementById('pdfViewer').src = `https://drive.google.com/file/d/${fileId}/preview`;
+            
+            const allItems = document.querySelectorAll('.file-item');
+            allItems.forEach(el => el.classList.remove('active-file'));
+            element.classList.add('active-file');
+        }
+
+        function closeViewer() {
+            document.getElementById('appWrapper').classList.remove('reading-mode');
+            document.getElementById('sidebar').classList.remove('reading-mode');
+            document.getElementById('viewerArea').classList.remove('active');
+            document.getElementById('appHeader').style.display = 'block';
+
+            document.getElementById('pdfViewer').src = '';
+            
+            const allItems = document.querySelectorAll('.file-item');
+            allItems.forEach(el => el.classList.remove('active-file'));
+        }
+    </script>
+
+</body>
+</html>
